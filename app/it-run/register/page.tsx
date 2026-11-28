@@ -14,6 +14,7 @@ import { idUploadError, isStoredDocumentPath } from "@/lib/it-run-id-verificatio
 import { formatIst } from "@/lib/it-run-registration-window";
 import { reportStage, reportFailure } from "@/lib/it-run-monitoring-client";
 import { perksFor } from "@/lib/it-run-perks";
+import { prepareCompanyIdFile } from "@/lib/it-run-company-id-upload";
 import ItRunPerkIcons from "@/components/ItRunPerkIcons";
 import type { FunnelStage } from "@/lib/it-run-monitoring";
 import { IssueReportButton } from "@/components/ui/BugReportFab";
@@ -2389,11 +2390,17 @@ function RegisterPageContent() {
 
   // ── Company ID upload ──────────────────────────────────────────────────────
 
-  const uploadCompanyId = useCallback(async (idx: number, file: File) => {
+  const uploadCompanyId = useCallback(async (idx: number, original: File) => {
     setUploading(prev => [...prev, idx]);
     try {
+      // Large photos are shrunk here first, so they fit the host's request limit
+      const prepared = await prepareCompanyIdFile(original);
+      if (!prepared.ok) {
+        updateParticipant(idx, "companyIdUrl", "error");
+        return;
+      }
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", prepared.file);
       form.append("participantIdx", String(idx));
       const res  = await fetch("/api/it-run/upload/company-id", { method: "POST", body: form });
       if (!res.ok) reportFailure("/api/it-run/upload/company-id", res.status);

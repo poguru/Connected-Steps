@@ -173,6 +173,14 @@ export async function recordJourneyEvent(input: JourneyEventInput): Promise<bool
       return false;
     }
 
+    // Reaching the confirmed stage completes the journey. Set once, so a repeated event keeps the first time.
+    if (input.stage === "confirmed") {
+      await db.from("registration_journeys")
+        .update({ completed_at: nowIso })
+        .eq("id", journey.id)
+        .is("completed_at", null);
+    }
+
     const { error: evErr } = await db.from("registration_journey_events").insert({
       journey_id: journey.id,
       event_type: input.eventType,
